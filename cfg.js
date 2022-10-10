@@ -1,10 +1,13 @@
 const config = {
-	endOf: "<EOF>",
-	encryptOnly: false,
-	parseAddress: true,
-	proxyServerPort: 8080,
-	encryptionIV: Buffer.alloc(16),
-	encryptionKey: "b14ca5898a4e4133bbce2ea2315a1916",
+	timeout: 10000,
+	proxyServerPort: 80,
+	maxConnections: 100,
+	self: [
+		"152.228.206.188",
+		"localhost",
+		"127.0.0.1",
+		"0.0.0.0"
+	]
 };
 
 module.exports = config;
