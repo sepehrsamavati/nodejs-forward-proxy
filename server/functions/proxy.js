@@ -1,28 +1,17 @@
 const net = require("node:net");
+const Filter = require("./filter");
 const { Log, ErrorLog } = require("./log");
-const config = require("./cfg");
-const fs = require('fs');
-const path = require('path');
 
 const urlParseRegex = /([a-z0-9\-._~%]+|\[[a-z0-9\-._~%!$&'()*+,;=:]+\]):([0-9]+)/;
 
 let blockList = [];
-fs.readFile(path.join(__dirname, "blocklist"), (err, data)=>{
-	if(err)
-		return ErrorLog("FS read blocklist", err);
-	const blockedDestinations = data?.toString()?.split('\n')?.map(line => line.trim());
-	if(Array.isArray(blockedDestinations))
-	{
-		blockList = blockedDestinations;
-		Log(`${blockList.length} blocked site(s) loaded.`);
-	}
-});
+Filter.getListOnUpdate((newBlockList)=> blockList = newBlockList);
 
 module.exports = (clientToProxySocket) => {
 	try {
 		clientToProxySocket.once("data", (rawData = "") => {
 			let data = rawData?.toString(); // HTTP/HTTPS header
-			let isTLSConnection = data.trimStart().startsWith("CONNECT");
+			let isTLSConnection = data?.trimStart().startsWith("CONNECT");
 
 			let serverPort = 80;
 			let serverAddress;
@@ -54,17 +43,21 @@ module.exports = (clientToProxySocket) => {
 				}
 			}
 
-			/* Prevent error/loop */
+			/* Close connection on error/loop/blocked */
 			if(!serverAddress)
 			{
-				Log("Couldn't detect destination address, closing client socket...");
+				if(config.debug)
+					Log("Couldn't detect destination address:\n", data);
 				clientToProxySocket.destroy();
 				return;
 			} else if(config.self.includes(serverAddress)) {
-				Log(`Recursive call detected (from ${clientToProxySocket.remoteAddress} to ${serverAddress}), closing client socket...`);
+				if(config.debug)
+					Log(`Recursive call detected (from ${clientToProxySocket.remoteAddress} to ${serverAddress}), closing client socket...`);
 				clientToProxySocket.destroy();
 				return;
 			} else if(blockList.includes(serverAddress)) {
+				if(config.debug)
+					Log(`Ignoring blocked address: ${serverAddress}`);
 				clientToProxySocket.destroy();
 				return;
 			}
@@ -88,7 +81,7 @@ module.exports = (clientToProxySocket) => {
 				clientToProxySocket.destroy();
 			});
 
-			/* Write response headers */
+			/* Write headers */
 			if (isTLSConnection) {
 				clientToProxySocket.write("HTTP/1.1 200 OK\r\n\r\n");
 			} else {
@@ -102,6 +95,7 @@ module.exports = (clientToProxySocket) => {
 			/* Error log */
 			proxyToServerSocket.on("error", (err) => {
 				ErrorLog(`Proxy to server error\nParsed: ${serverAddress}:${serverPort}`, err, data);
+				Filter.checkAddress(serverAddress);
 			});
 
 			clientToProxySocket.on("error", (err) => {

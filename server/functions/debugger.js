@@ -1,8 +1,7 @@
-const config = require("./cfg");
 const { ErrorLog, Log } = require("./log");
 
 const Debugger = {
-	period: 0.5 * 60 * 1000,
+	period: 3 * 60 * 1000,
 	connections: [], // push here every ~1 second
 	startJob: function(server) {
 		if(!config.debug)

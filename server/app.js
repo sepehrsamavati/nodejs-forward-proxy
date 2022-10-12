@@ -1,11 +1,16 @@
 const net = require("node:net");
 const server = net.createServer();
-const proxy = require("./proxy");
-const { Log } = require("./log");
+const proxy = require("./functions/proxy");
+const { Log } = require("./functions/log");
 const config = require("./cfg");
-const Debugger = require("./debug");
+const Debugger = require("./functions/debugger");
+const Filter = require("./functions/filter");
 
+
+globalThis.config = config;
 server.maxConnections = config.maxConnections;
+
+Filter.init();
 
 server.on("connection", proxy);
 
@@ -30,5 +35,6 @@ server.listen(
 	() => {
 		Log(`Server listening on 0.0.0.0:${config.proxyServerPort}`);
 		Debugger.startJob(server);
+		process.send('ready');
 	}
 );
