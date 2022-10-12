@@ -3,6 +3,7 @@ const server = net.createServer();
 const proxy = require("./proxy");
 const { Log } = require("./log");
 const config = require("./cfg");
+const Debugger = require("./debug");
 
 server.maxConnections = config.maxConnections;
 
@@ -28,5 +29,6 @@ server.listen(
 	},
 	() => {
 		Log(`Server listening on 0.0.0.0:${config.proxyServerPort}`);
+		Debugger.startJob(server);
 	}
 );

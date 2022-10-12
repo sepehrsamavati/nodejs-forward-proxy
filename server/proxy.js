@@ -1,8 +1,22 @@
 const net = require("node:net");
 const { Log, ErrorLog } = require("./log");
 const config = require("./cfg");
+const fs = require('fs');
+const path = require('path');
 
 const urlParseRegex = /([a-z0-9\-._~%]+|\[[a-z0-9\-._~%!$&'()*+,;=:]+\]):([0-9]+)/;
+
+let blockList = [];
+fs.readFile(path.join(__dirname, "blocklist"), (err, data)=>{
+	if(err)
+		return ErrorLog("FS read blocklist", err);
+	const blockedDestinations = data?.toString()?.split('\n')?.map(line => line.trim());
+	if(Array.isArray(blockedDestinations))
+	{
+		blockList = blockedDestinations;
+		Log(`${blockList.length} blocked site(s) loaded.`);
+	}
+});
 
 module.exports = (clientToProxySocket) => {
 	try {
@@ -48,6 +62,9 @@ module.exports = (clientToProxySocket) => {
 				return;
 			} else if(config.self.includes(serverAddress)) {
 				Log(`Recursive call detected (from ${clientToProxySocket.remoteAddress} to ${serverAddress}), closing client socket...`);
+				clientToProxySocket.destroy();
+				return;
+			} else if(blockList.includes(serverAddress)) {
 				clientToProxySocket.destroy();
 				return;
 			}

@@ -1,4 +1,5 @@
 const config = {
+	debug: true,
 	timeout: 10000,
 	proxyServerPort: 80,
 	maxConnections: 100,
