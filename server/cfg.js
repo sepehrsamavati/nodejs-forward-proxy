@@ -2,7 +2,7 @@ const config = {
 	timeout: 1e4, // Client to Proxy idle timeout | (ms) default: 10 seconds
 	maxHeaderSize: 1e4, // ***NOT IMPLEMENTED*** Maximum request header length | default: 10K
 
-	proxyServerPort: 80, // Proxy server port
+	proxyServerPort: 5000, // Proxy server port
 	maxConnections: 1e5, // Maximum concurrent socket connections from client to proxy
 
 	/* Block address on error */
