@@ -5,13 +5,25 @@ const { Log, ErrorLog } = require("./log");
 const urlParseRegex = /([a-z0-9\-._~%]+|\[[a-z0-9\-._~%!$&'()*+,;=:]+\]):([0-9]+)/;
 
 let blockList = [];
-Filter.getListOnUpdate((newBlockList)=> blockList = newBlockList);
+Filter.getListOnUpdate(newBlockList => blockList = newBlockList);
 
 module.exports = (clientToProxySocket) => {
+	const destroyConnection = (...logData) => {
+		if(config.debug)
+			Log(...logData);
+		clientToProxySocket.destroy();
+	};
+
 	try {
 		clientToProxySocket.once("data", (rawData = "") => {
 			let data = rawData?.toString(); // HTTP/HTTPS header
-			let isTLSConnection = data?.trimStart().startsWith("CONNECT");
+
+			if(data.length > config.maxHeaderSize)
+			{
+				return destroyConnection(`Header size exceeded the limit ${data.length}/${config.maxHeaderSize}`);
+			}
+
+			let isTLSConnection = data?.trimStart().toUpperCase().startsWith("CONNECT");
 
 			let serverPort = 80;
 			let serverAddress;
@@ -25,8 +37,8 @@ module.exports = (clientToProxySocket) => {
 			} else {
 				connectTo = data
 				.split('\n')
-				.find(line => line.startsWith("Host: ")) // Find line that starts with 'Host: '
-				?.split("Host: ")[1] // Get string after 'Host: '
+				.find(line => line.toUpperCase().startsWith("HOST: ")) // Find line that starts with 'Host: '
+				?.slice(6) // Get string after 'Host: '
 				?.trim();
 			}
 
@@ -46,20 +58,15 @@ module.exports = (clientToProxySocket) => {
 			/* Close connection on error/loop/blocked */
 			if(!serverAddress)
 			{
-				if(config.debug)
-					Log("Couldn't detect destination address:\n", data);
-				clientToProxySocket.destroy();
-				return;
-			} else if(config.self.includes(serverAddress)) {
-				if(config.debug)
-					Log(`Recursive call detected (from ${clientToProxySocket.remoteAddress} to ${serverAddress}), closing client socket...`);
-				clientToProxySocket.destroy();
-				return;
-			} else if(blockList.includes(serverAddress)) {
-				if(config.debug)
-					Log(`Ignoring blocked address: ${serverAddress}`);
-				clientToProxySocket.destroy();
-				return;
+				return destroyConnection("Couldn't detect destination address:\n", data);
+			}
+			else if(config.self.includes(serverAddress))
+			{
+				return destroyConnection(`Recursive call detected (from ${clientToProxySocket.remoteAddress} to ${serverAddress}), closing client socket...`);
+			}
+			else if(config.filtering && blockList.includes(serverAddress.toLowerCase()))
+			{
+				return destroyConnection(`Ignoring blocked address: ${serverAddress}`);
 			}
 
 			/* Create connection to destination */

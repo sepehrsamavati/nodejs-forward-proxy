@@ -1,6 +1,11 @@
+/*
+	NodeJS HTTP Proxy v1.0.0
+*/
+
 const config = {
 	timeout: 1e4, // Client to Proxy idle timeout | (ms) default: 10 seconds
-	maxHeaderSize: 1e4, // ***NOT IMPLEMENTED*** Maximum request header length | default: 10K
+	filtering: true, // Use blocklist file to filter/block requests
+	maxHeaderSize: 1e4, // Maximum request header length | default: 10K
 
 	proxyServerPort: 5000, // Proxy server port
 	maxConnections: 1e5, // Maximum concurrent socket connections from client to proxy

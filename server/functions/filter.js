@@ -53,7 +53,7 @@ const Filter = {
 				else
 					block[1].updates = 0;
 			});
-		}, config.errorBlockPeriod).unref()
+		}, config.errorBlockPeriod).unref();
 	}
 };
 
