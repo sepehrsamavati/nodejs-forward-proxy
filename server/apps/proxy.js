@@ -1,11 +1,10 @@
 const net = require("node:net");
-const Filter = require("./filter");
+const Filter = require("./helpers/filter");
+const BasicAuth = require("./helpers/basicAuth");
+const HeaderParser = require("./helpers/HeaderParser.class");
 const { Log, ErrorLog } = require("./log");
 
 const urlParseRegex = /([a-z0-9\-._~%]+|\[[a-z0-9\-._~%!$&'()*+,;=:]+\]):([0-9]+)/;
-
-let blockList = [];
-Filter.getListOnUpdate(newBlockList => blockList = newBlockList);
 
 module.exports = (clientToProxySocket) => {
 	const destroyConnection = (...logData) => {
@@ -23,7 +22,16 @@ module.exports = (clientToProxySocket) => {
 				return destroyConnection(`Header size exceeded the limit ${data.length}/${config.maxHeaderSize}`);
 			}
 
-			let isTLSConnection = data?.trimStart().toUpperCase().startsWith("CONNECT");
+			const headerParser = new HeaderParser(data);
+
+			const authorization = headerParser.basicAuthorization();
+			if(config.authorization && !(authorization && BasicAuth.checkAuth(authorization)))
+			{
+				destroyConnection("Authorization failed");
+				return;
+			}
+
+			let isTLSConnection = headerParser.isTLS();
 
 			let serverPort = 80;
 			let serverAddress;
@@ -32,14 +40,9 @@ module.exports = (clientToProxySocket) => {
 			/* Extract destination from header */
 			if (isTLSConnection) {
 				serverPort = 443;
-				connectTo = data.split('\n')[0] // First line
-				.split(' ')[1]; // Get second string (after 'CONNECT')
+				connectTo = headerParser.getConnectTo();
 			} else {
-				connectTo = data
-				.split('\n')
-				.find(line => line.toUpperCase().startsWith("HOST: ")) // Find line that starts with 'Host: '
-				?.slice(6) // Get string after 'Host: '
-				?.trim();
+				connectTo = headerParser.getHost();
 			}
 
 			/* Parse URL (get hostname and port) */
@@ -64,7 +67,7 @@ module.exports = (clientToProxySocket) => {
 			{
 				return destroyConnection(`Recursive call detected (from ${clientToProxySocket.remoteAddress} to ${serverAddress}), closing client socket...`);
 			}
-			else if(config.filtering && blockList.includes(serverAddress.toLowerCase()))
+			else if(config.filtering && Filter.isBlocked(serverAddress))
 			{
 				return destroyConnection(`Ignoring blocked address: ${serverAddress}`);
 			}

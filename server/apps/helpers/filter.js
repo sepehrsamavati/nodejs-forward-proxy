@@ -1,13 +1,12 @@
-const fs = require('fs');
-const path = require('path');
-const { Log } = require('./log');
+const fileReader = require('../fileReader');
+const { Log } = require('../log');
 
 let blockList = [];
 
 const Filter = {
 	tempList: {},
 	dataLoaded: false,
-	dataReadyEvent: [],
+	isBlocked: address => blockList.includes(address.toLowerCase()),
 	checkAddress: function(address){
 		let block = this.tempList[address] ? this.tempList[address] : this.tempList[address] = { updates: 0 };
 		if(!block.added)
@@ -25,24 +24,12 @@ const Filter = {
 						if(addressIndex !== -1)
 						{
 							blockList.splice(addressIndex, 1);
-							this.dataUpdated();
 						}
 					}, config.errorBlockLength);
 				}
 				delete this.tempList[address];
-				this.dataUpdated();
 			}
 		}
-	},
-	readCallback: function(){
-		this.dataLoaded = true;
-		this.dataUpdated();
-	},
-	dataUpdated: function(){
-		this.dataReadyEvent.forEach(trigger => trigger(blockList));
-	},
-	getListOnUpdate: function(callback){
-		this.dataReadyEvent.push(callback);
 	},
 	init: function(){
 		const tempList = this.tempList;
@@ -57,21 +44,12 @@ const Filter = {
 	}
 };
 
-fs.readFile(path.join(__dirname, '..', "data", "blocklist"), (err, data)=>{
-	if(err)
-	{
-		ErrorLog("FS read blocklist", err);
+fileReader({
+	filename: "blocklist",
+	callback: newList => {
+		blockList = newList;
+		Log(`${blockList.length} blocked site(s) loaded.`);
 	}
-	else
-	{
-		const blockedDestinations = data?.toString()?.split('\n').map(line => line.trim()).filter(address => address.length);
-		if(Array.isArray(blockedDestinations))
-		{
-			blockList = blockedDestinations;
-			Log(`${blockList.length} blocked site(s) loaded.`);
-		}
-	}
-	Filter.readCallback();
 });
 
 module.exports = Filter;

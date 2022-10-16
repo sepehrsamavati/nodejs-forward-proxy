@@ -1,10 +1,10 @@
 const net = require("node:net");
 const server = net.createServer();
-const { Log } = require("./functions/log");
+const { Log } = require("./apps/log");
 const config = require("./cfg");
-const proxy = require("./functions/proxy");
-const Debugger = require("./functions/debugger");
-const Filter = require("./functions/filter");
+const proxy = require("./apps/proxy");
+const Debugger = require("./apps/debugger");
+const Filter = require("./apps/helpers/filter");
 
 globalThis.config = config;
 server.maxConnections = config.maxConnections;

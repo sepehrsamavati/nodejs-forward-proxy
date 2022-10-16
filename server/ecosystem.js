@@ -3,7 +3,7 @@ const path = require('path');
 module.exports = {
 	apps : [{
 		name: "ForwardProxy",
-		script: path.join(__dirname, "app.js"),
+		script: path.join(__dirname, "server.js"),
 		watch: false,
 		wait_ready: true,
 		autorestart: true,
