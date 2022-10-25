@@ -1,15 +1,15 @@
 const { spawn } = require('node:child_process');
 const TunnelSession = require("./tunnelSession");
 
-const logger = (data) => {
-	process.stdout.write(data);
-};
+let counter = 0;
 
 module.exports = class {
 	constructor(tunnel){
+		this.number = ++counter;
 		this.params = new TunnelSession(tunnel).params;
 		this.reconnect = Boolean(tunnel.reconnect);
-		this.name = tunnel.name ?? "SSH";
+		this.name = tunnel.name ?? `SSH #${this.number}`;
+
 		process.on("SIGINT", () => {
 			if(this.cp)
 				this.cp.kill();
@@ -24,13 +24,18 @@ module.exports = class {
 		this.#initEvents();
 	}
 
+	#logger (data){
+		process.stdout.write(`${this.name} >_ `);
+		process.stdout.write(data);
+	}
+
 	#initEvents (){
 		const cp = this.cp;
 
 		cp.stderr.setEncoding('utf8');
 
-		cp.stderr.on('data', logger);
-		cp.stdout.on('data', logger);
+		cp.stderr.on('data', data => this.#logger(data));
+		cp.stdout.on('data', data => this.#logger(data));
 		
 		cp.on('exit', (code) => {
 			console.log(`\n${this.name} tunnel exited with code ${code ?? "KILL"}`);
