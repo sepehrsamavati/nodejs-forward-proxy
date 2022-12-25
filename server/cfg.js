@@ -1,5 +1,5 @@
 /*
-	NodeJS HTTP Proxy v1.1.0
+	NodeJS HTTP Proxy v1.2.0
 */
 
 const config = {
@@ -8,14 +8,15 @@ const config = {
 	authorization: false, // Check basic proxy authorization (list from basicAuth file)
 	maxHeaderSize: 1e4, // Maximum request header length | default: 10K
 
-	proxyServerPort: 5000, // Proxy server port
-	maxConnections: 1e5, // Maximum concurrent socket connections from client to proxy
+	proxyServerPort: 8080, // Proxy server port
+	maxConnections: 1e4, // Maximum concurrent socket connections from client to proxy
 
 	/* Block address on error */
 	errorBlockCount: 100, // Block address for 'BlockLength' when 'BlockCount' failed connections in 'BlockPeriod'
 	errorBlockPeriod: 6e4, // (ms) default: 1 minute
 	errorBlockLength: 15 * 6e4, // (ms) default: 15 minutes
 
+	upstream: null, // null or "HOSTNAME:PORT"
 	debug: true,
 	self: [
 		"SERVER_ADDRESS",
@@ -24,5 +25,14 @@ const config = {
 		"0.0.0.0"
 	]
 };
+
+if(config.upstream)
+{
+	const parts = config.upstream.split(':');
+	config.upstream = {
+		host: parts.shift(),
+		port: parseInt(parts.shift())
+	};
+}
 
 module.exports = config;

@@ -74,6 +74,7 @@ module.exports = (clientToProxySocket) => {
 
 			/* Create connection to destination */
 			let proxyToServerSocket = net.createConnection(
+				config.upstream ??
 				{
 					host: serverAddress,
 					port: serverPort,
@@ -92,7 +93,7 @@ module.exports = (clientToProxySocket) => {
 			});
 
 			/* Write headers */
-			if (isTLSConnection) {
+			if (isTLSConnection && !config.upstream) {
 				clientToProxySocket.write("HTTP/1.1 200 OK\r\n\r\n");
 			} else {
 				proxyToServerSocket.write(data);
