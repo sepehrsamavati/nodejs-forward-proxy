@@ -33,13 +33,13 @@ module.exports = (clientToProxySocket) => {
 
 			let isTLSConnection = headerParser.isTLS();
 
-			let serverPort = 80;
-			let serverAddress;
+			let destinationPort = 80;
+			let destinationAddress;
 			let connectTo;
 
 			/* Extract destination from header */
 			if (isTLSConnection) {
-				serverPort = 443;
+				destinationPort = 443;
 				connectTo = headerParser.getConnectTo();
 			} else {
 				connectTo = headerParser.getHost();
@@ -51,44 +51,44 @@ module.exports = (clientToProxySocket) => {
 				const parsedUrl = connectTo.match(urlParseRegex);
 				if(Array.isArray(parsedUrl) && parsedUrl.length === 3)
 				{
-					serverAddress = parsedUrl[1];
-					serverPort = parseInt(parsedUrl[2]);
+					destinationAddress = parsedUrl[1];
+					destinationPort = parseInt(parsedUrl[2]);
 				} else if(connectTo) {
-					serverAddress = connectTo.split(':')[0];
+					destinationAddress = connectTo.split(':')[0];
 				}
 			}
 
 			/* Close connection on error/loop/blocked */
-			if(!serverAddress)
+			if(!destinationAddress)
 			{
 				return destroyConnection("Couldn't detect destination address:\n", data);
 			}
-			else if(config.self.includes(serverAddress))
+			else if(config.self.includes(destinationAddress))
 			{
-				return destroyConnection(`Recursive call detected (from ${clientToProxySocket.remoteAddress} to ${serverAddress}), closing client socket...`);
+				return destroyConnection(`Recursive call detected (from ${clientToProxySocket.remoteAddress} to ${destinationAddress}), closing client socket...`);
 			}
-			else if(config.filtering && Filter.isBlocked(serverAddress))
+			else if(config.filtering && Filter.isBlocked(destinationAddress))
 			{
-				return destroyConnection(`Ignoring blocked address: ${serverAddress}`);
+				return destroyConnection(`Ignoring blocked address: ${destinationAddress}`);
 			}
 
 			/* Create connection to destination */
-			let proxyToServerSocket = net.createConnection(
+			let proxyToDestinationSocket = net.createConnection(
 				config.upstream ??
 				{
-					host: serverAddress,
-					port: serverPort,
+					host: destinationAddress,
+					port: destinationPort,
 				}
 			);
 
-			/* Set idle timeout */
-			proxyToServerSocket.setTimeout(config.timeout);
-			proxyToServerSocket.on("timeout", () => {
-				proxyToServerSocket.destroy();
+			/* Set timeout */
+			proxyToDestinationSocket.setTimeout(config.timeout);
+			proxyToDestinationSocket.on("timeout", () => {
+				proxyToDestinationSocket.destroy();
 			});
 
 			/* Close connection on finish */
-			proxyToServerSocket.on("close", ()=>{
+			proxyToDestinationSocket.on("close", ()=>{
 				clientToProxySocket.destroy();
 			});
 
@@ -96,21 +96,21 @@ module.exports = (clientToProxySocket) => {
 			if (isTLSConnection && !config.upstream) {
 				clientToProxySocket.write("HTTP/1.1 200 OK\r\n\r\n");
 			} else {
-				proxyToServerSocket.write(data);
+				proxyToDestinationSocket.write(data);
 			}
 
 			/* Pipe client and proxy connections */
-			clientToProxySocket.pipe(proxyToServerSocket);
-			proxyToServerSocket.pipe(clientToProxySocket);
+			clientToProxySocket.pipe(proxyToDestinationSocket);
+			proxyToDestinationSocket.pipe(clientToProxySocket);
 
 			/* Error log */
-			proxyToServerSocket.on("error", (err) => {
-				ErrorLog(`Proxy to server error\nParsed: ${serverAddress}:${serverPort}`, err, data);
-				Filter.checkAddress(serverAddress);
+			proxyToDestinationSocket.on("error", (err) => {
+				ErrorLog(`Proxy to server error\nParsed: ${destinationAddress}:${destinationPort}`, err, data);
+				Filter.checkAddress(destinationAddress);
 			});
 
 			clientToProxySocket.on("error", (err) => {
-				ErrorLog(`Client to proxy error\nParsed: ${serverAddress}:${serverPort}`, err, data);
+				ErrorLog(`Client to proxy error\nParsed: ${destinationAddress}:${destinationPort}`, err, data);
 			});
 		});
 	} catch(e) {
