@@ -3,8 +3,12 @@ const Filter = require("./helpers/filter");
 const BasicAuth = require("./helpers/basicAuth");
 const HeaderParser = require("./helpers/HeaderParser.class");
 const { Log, ErrorLog } = require("./log");
+const { encode, decode } = require("./crypto");
+const config = require("../cfg");
 
 const urlParseRegex = /([a-z0-9\-._~%]+|\[[a-z0-9\-._~%!$&'()*+,;=:]+\]):([0-9]+)/;
+
+const { isEncryptionChain, isChainClient } = config;
 
 module.exports = (clientToProxySocket) => {
 	const destroyConnection = (...logData) => {
@@ -14,8 +18,8 @@ module.exports = (clientToProxySocket) => {
 	};
 
 	try {
-		clientToProxySocket.once("data", (rawData = "") => {
-			let data = rawData?.toString(); // HTTP/HTTPS header
+		clientToProxySocket.once("data", async (rawData = "") => {
+			let data = isEncryptionChain && !isChainClient ? (await decode(rawData)).toString() : rawData?.toString(); // HTTP/HTTPS header
 
 			if(data.length > config.maxHeaderSize)
 			{
@@ -27,8 +31,7 @@ module.exports = (clientToProxySocket) => {
 			const authorization = headerParser.basicAuthorization();
 			if(config.authorization && !(authorization && BasicAuth.checkAuth(authorization)))
 			{
-				destroyConnection("Authorization failed");
-				return;
+				return destroyConnection("Authorization failed");
 			}
 
 			let isTLSConnection = headerParser.isTLS();
@@ -94,14 +97,27 @@ module.exports = (clientToProxySocket) => {
 
 			/* Write headers */
 			if (isTLSConnection && !config.upstream) {
-				clientToProxySocket.write("HTTP/1.1 200 OK\r\n\r\n");
+				const message = "HTTP/1.1 200 OK\r\n\r\n";
+				clientToProxySocket.write(isEncryptionChain && !isChainClient ? await encode(Buffer.from(message)) : message);
 			} else {
-				proxyToDestinationSocket.write(data);
+				proxyToDestinationSocket.write(isEncryptionChain && isChainClient ? await encode(rawData) : data);
 			}
 
 			/* Pipe client and proxy connections */
-			clientToProxySocket.pipe(proxyToDestinationSocket);
-			proxyToDestinationSocket.pipe(clientToProxySocket);
+			if(isEncryptionChain && (!isChainClient || isChainClient && config.upstream))
+			{
+				clientToProxySocket.on('data', async buffer => { // Outgoing data
+					proxyToDestinationSocket.write(await (isChainClient ? encode(buffer) : decode(buffer)));
+				});
+				proxyToDestinationSocket.on('data', async buffer => { // Incoming data
+					clientToProxySocket.write(await (isChainClient ? decode(buffer) : encode(buffer)));
+				});
+			}
+			else
+			{
+				clientToProxySocket.pipe(proxyToDestinationSocket);
+				proxyToDestinationSocket.pipe(clientToProxySocket);
+			}
 
 			/* Error log */
 			proxyToDestinationSocket.on("error", (err) => {

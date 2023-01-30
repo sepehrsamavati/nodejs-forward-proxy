@@ -39,3 +39,15 @@ server.listen(
 			process.send('ready');
 	}
 );
+
+if(config.debug)
+	console.log(
+		`Proxy server info:\n`
+		+ `\nVersion: ${config.version}`
+		+ (config.filtering ? `\nFiltering is ON` : '')
+		+ (config.authorization ? `\nBasic authorization is ON` : '')
+		+ (config.filtering ? `\nAccepting maximum number of ${config.maxConnections} connection${config.maxConnections > 1 ? 's': ''}` : '')
+		+ (config.upstream ? `\nUpstreaming to ${config.upstream.host}:${config.upstream.port}` : '')
+		+ (config.isEncryptionChain ? `\nEncryption is ON (${config.isChainClient ? 'client' : 'server'})` : '')
+		+ `\n\n`
+	);

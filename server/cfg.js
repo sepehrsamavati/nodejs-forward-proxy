@@ -1,9 +1,10 @@
 /*
-	NodeJS HTTP Proxy v1.2.0
+	NodeJS HTTP Proxy
 */
+const version = "1.3.0-alpha.1";
 
 const config = {
-	timeout: 1e4, // Client to Proxy idle timeout | (ms) default: 10 seconds
+	timeout: 15 * 1e3, // Client to Proxy idle timeout | (ms) default: 15 seconds
 	filtering: true, // Use blocklist file to filter/block requests
 	authorization: false, // Check basic proxy authorization (list from basicAuth file)
 	maxHeaderSize: 1e4, // Maximum request header length | default: 10K
@@ -13,10 +14,18 @@ const config = {
 
 	/* Block address on error */
 	errorBlockCount: 100, // Block address for 'BlockLength' when 'BlockCount' failed connections in 'BlockPeriod'
-	errorBlockPeriod: 6e4, // (ms) default: 1 minute
+	errorBlockPeriod: 1 * 6e4, // (ms) default: 1 minute
 	errorBlockLength: 15 * 6e4, // (ms) default: 15 minutes
 
 	upstream: null, // null or "HOSTNAME:PORT"
+	chain: { // Use 2 proxies with encryption / 1 node as server and 1 node as client / Client node should upstream to server node
+		// Each node is a proxy server (Client <-Normal-> Client proxy <-Encrypted-> Server proxy <-Normal-> Destination)
+		encryption: {
+			active: false,
+			password: Math.random().toString(16), // CHANGE (required on both client and server)
+			isClient: true
+		}
+	},
 	debug: true,
 	self: [
 		"SERVER_ADDRESS",
@@ -34,5 +43,10 @@ if(config.upstream)
 		port: parseInt(parts.shift())
 	};
 }
+
+const isEncryptionChain = config.isEncryptionChain = config.chain.encryption.active;
+config.isChainClient = isEncryptionChain && config.upstream && config.chain.encryption.isClient;
+
+config.version = version;
 
 module.exports = config;
