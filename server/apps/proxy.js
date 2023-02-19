@@ -85,10 +85,13 @@ module.exports = (clientToProxySocket) => {
 			);
 
 			/* Set timeout */
-			proxyToDestinationSocket.setTimeout(config.timeout);
-			proxyToDestinationSocket.on("timeout", () => {
-				proxyToDestinationSocket.destroy();
-			});
+			if(config.timeout)
+			{
+				proxyToDestinationSocket.setTimeout(config.timeout);
+				proxyToDestinationSocket.on("timeout", () => {
+					proxyToDestinationSocket.destroy();
+				});
+			}
 
 			/* Close connection on finish */
 			proxyToDestinationSocket.on("close", ()=>{

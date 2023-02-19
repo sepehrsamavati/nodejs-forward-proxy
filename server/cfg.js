@@ -1,10 +1,10 @@
 /*
 	NodeJS HTTP Proxy
 */
-const version = "1.3.0-alpha.1";
+const version = "1.3.1-beta.1";
 
 const config = {
-	timeout: 15 * 1e3, // Client to Proxy idle timeout | (ms) default: 15 seconds
+	timeout: 15 * 1e3, // Client to Proxy socket timeout, 0 will not set any timeout | (ms) default: 15 seconds
 	filtering: true, // Use blocklist file to filter/block requests
 	authorization: false, // Check basic proxy authorization (list from basicAuth file)
 	maxHeaderSize: 1e4, // Maximum request header length | default: 10K
