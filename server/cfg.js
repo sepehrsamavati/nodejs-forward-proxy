@@ -32,7 +32,10 @@ const config = {
 		"localhost",
 		"127.0.0.1",
 		"0.0.0.0"
-	]
+	],
+	
+	isEncryptionChain: false, // Internal use only, will be set to true if chain.encryption.active is true
+	isChainClient: false, // Internal use only, will be set to true if it's an encryption chain and upstream is set (client node)
 };
 
 if(config.upstream)

@@ -1,3 +1,5 @@
+// @ts-check
+
 const net = require("node:net");
 const Filter = require("./helpers/filter");
 const BasicAuth = require("./helpers/basicAuth");
@@ -10,27 +12,33 @@ const urlParseRegex = /([a-z0-9\-._~%]+|\[[a-z0-9\-._~%!$&'()*+,;=:]+\]):([0-9]+
 
 const { isEncryptionChain, isChainClient } = config;
 
+/**
+ * Handles incoming client connections and forwards them to the destination
+ * @param {import('net').Socket} clientToProxySocket 
+ */
 module.exports = (clientToProxySocket) => {
+	/**
+	 * 
+	 * @param  {...string} logData 
+	 */
 	const destroyConnection = (...logData) => {
-		if(config.debug)
+		if (config.debug)
 			Log(...logData);
 		clientToProxySocket.destroy();
 	};
 
-	try {
-		clientToProxySocket.once("data", async (rawData = "") => {
+	clientToProxySocket.once("data", async (rawData = "") => {
+		try {
 			let data = isEncryptionChain && !isChainClient ? (await decode(rawData)).toString() : rawData?.toString(); // HTTP/HTTPS header
 
-			if(data.length > config.maxHeaderSize)
-			{
+			if (data.length > config.maxHeaderSize) {
 				return destroyConnection(`Header size exceeded the limit ${data.length}/${config.maxHeaderSize}`);
 			}
 
 			const headerParser = new HeaderParser(data);
 
 			const authorization = headerParser.basicAuthorization();
-			if(config.authorization && !(authorization && BasicAuth.checkAuth(authorization)))
-			{
+			if (config.authorization && !(authorization && BasicAuth.checkAuth(authorization))) {
 				return destroyConnection("Authorization failed");
 			}
 
@@ -49,29 +57,24 @@ module.exports = (clientToProxySocket) => {
 			}
 
 			/* Parse URL (get hostname and port) */
-			if(connectTo)
-			{
+			if (connectTo) {
 				const parsedUrl = connectTo.match(urlParseRegex);
-				if(Array.isArray(parsedUrl) && parsedUrl.length === 3)
-				{
+				if (Array.isArray(parsedUrl) && parsedUrl.length === 3) {
 					destinationAddress = parsedUrl[1];
 					destinationPort = parseInt(parsedUrl[2]);
-				} else if(connectTo) {
+				} else if (connectTo) {
 					destinationAddress = connectTo.split(':')[0];
 				}
 			}
 
 			/* Close connection on error/loop/blocked */
-			if(!destinationAddress)
-			{
+			if (!destinationAddress) {
 				return destroyConnection("Couldn't detect destination address:\n", data);
 			}
-			else if(config.self.includes(destinationAddress))
-			{
+			else if (config.self.includes(destinationAddress)) {
 				return destroyConnection(`Recursive call detected (from ${clientToProxySocket.remoteAddress} to ${destinationAddress}), closing client socket...`);
 			}
-			else if(config.filtering && Filter.isBlocked(destinationAddress))
-			{
+			else if (config.filtering && Filter.isBlocked(destinationAddress)) {
 				return destroyConnection(`Ignoring blocked address: ${destinationAddress}`);
 			}
 
@@ -85,8 +88,7 @@ module.exports = (clientToProxySocket) => {
 			);
 
 			/* Set timeout */
-			if(config.timeout)
-			{
+			if (config.timeout) {
 				proxyToDestinationSocket.setTimeout(config.timeout);
 				proxyToDestinationSocket.on("timeout", () => {
 					proxyToDestinationSocket.destroy();
@@ -94,8 +96,12 @@ module.exports = (clientToProxySocket) => {
 			}
 
 			/* Close connection on finish */
-			proxyToDestinationSocket.on("close", ()=>{
+			proxyToDestinationSocket.on("close", () => {
 				clientToProxySocket.destroy();
+			});
+
+			clientToProxySocket.on("close", () => {
+				proxyToDestinationSocket.destroy();
 			});
 
 			/* Write headers */
@@ -107,8 +113,7 @@ module.exports = (clientToProxySocket) => {
 			}
 
 			/* Pipe client and proxy connections */
-			if(isEncryptionChain && (!isChainClient || isChainClient && config.upstream))
-			{
+			if (isEncryptionChain && (!isChainClient || isChainClient && config.upstream)) {
 				clientToProxySocket.on('data', async buffer => { // Outgoing data
 					proxyToDestinationSocket.write(await (isChainClient ? encode(buffer) : decode(buffer)));
 				});
@@ -116,8 +121,7 @@ module.exports = (clientToProxySocket) => {
 					clientToProxySocket.write(await (isChainClient ? decode(buffer) : encode(buffer)));
 				});
 			}
-			else
-			{
+			else {
 				clientToProxySocket.pipe(proxyToDestinationSocket);
 				proxyToDestinationSocket.pipe(clientToProxySocket);
 			}
@@ -130,10 +134,11 @@ module.exports = (clientToProxySocket) => {
 
 			clientToProxySocket.on("error", (err) => {
 				ErrorLog(`Client to proxy error\nParsed: ${destinationAddress}:${destinationPort}`, err, data);
+				proxyToDestinationSocket.destroy();
 			});
-		});
-	} catch(e) {
-		ErrorLog("Proxy app error", e);
-		clientToProxySocket.destroy();
-	}
+		} catch (e) {
+			ErrorLog("Proxy app error", e);
+			clientToProxySocket.destroy();
+		}
+	});
 };
